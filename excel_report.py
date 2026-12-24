@@ -22,8 +22,13 @@ def col_name(index):
 
 
 def as_number(value):
+    text = value.strip()
+    # codes like 00123 should stay text, they are not amounts
+    digits = text.lstrip("-").replace(",", "")
+    if len(digits) > 1 and digits[0] == "0" and digits[1].isdigit():
+        return None
     try:
-        return float(value.replace(",", ""))
+        return float(text.replace(",", ""))
     except ValueError:
         return None
 
@@ -38,7 +43,7 @@ def cell_xml(row, col, value, style=None):
     return f'<c r="{ref}" t="inlineStr"{style_part}><is><t>{text}</t></is></c>'
 
 
-def sheet_xml(rows, widths, freeze=True):
+def sheet_xml(rows, widths, freeze=True, use_filter=True):
     cols = "".join(
         f'<col min="{i}" max="{i}" width="{w}" customWidth="1"/>'
         for i, w in enumerate(widths, 1)
@@ -57,13 +62,13 @@ def sheet_xml(rows, widths, freeze=True):
         body.append(f'<row r="{r}">{"".join(cells)}</row>')
 
     last = f"{col_name(len(widths))}{len(rows)}"
+    filter_xml = f'<autoFilter ref="A1:{last}"/>' if use_filter else ""
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         f"{pane}<cols>{cols}</cols>"
         f'<sheetData>{"".join(body)}</sheetData>'
-        f'<autoFilter ref="A1:{last}"/>'
-        "</worksheet>"
+        f"{filter_xml}</worksheet>"
     )
 
 
@@ -116,6 +121,7 @@ STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
 
 CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -158,7 +164,7 @@ def write_xlsx(path, sheet_name, header, data):
         book.writestr("xl/_rels/workbook.xml.rels", WORKBOOK_RELS)
         book.writestr("xl/styles.xml", STYLES)
         book.writestr("xl/worksheets/sheet1.xml", sheet_xml(all_rows, widths_for(all_rows)))
-        book.writestr("xl/worksheets/sheet2.xml", sheet_xml(summary, widths_for(summary)))
+        book.writestr("xl/worksheets/sheet2.xml", sheet_xml(summary, widths_for(summary), use_filter=False))
 
 
 def main():
