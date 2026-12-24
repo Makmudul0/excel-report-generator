@@ -26,8 +26,8 @@ def as_number(value):
     # codes like 00123 and phone numbers should stay text
     if text.startswith("+"):
         return None
-    digits = text.lstrip("-").replace(",", "").replace(".", "")
-    if len(digits) > 1 and digits[0] == "0" and digits[1].isdigit():
+    whole = text.lstrip("-").split(".")[0].split(",")[0]
+    if len(whole) > 1 and whole[0] == "0" and whole[1].isdigit():
         return None
     # semicolon csv files often write amounts like 1.250,50
     if "," in text and "." in text and text.rfind(",") > text.rfind("."):
@@ -47,12 +47,19 @@ def as_number(value):
         return None
 
 
+def fmt_number(number):
+    # plain text form, :g rounds big amounts like 999999999.99
+    if number == int(number) and abs(number) < 10**15:
+        return str(int(number))
+    return f"{number:.10f}".rstrip("0").rstrip(".")
+
+
 def cell_xml(row, col, value, style=None):
     ref = f"{col_name(col)}{row}"
     style_part = f' s="{style}"' if style is not None else ""
     number = as_number(value)
     if number is not None and value.strip() != "":
-        return f'<c r="{ref}"{style_part}><v>{number:g}</v></c>'
+        return f'<c r="{ref}"{style_part}><v>{fmt_number(number)}</v></c>'
     text = escape(value)
     return f'<c r="{ref}" t="inlineStr"{style_part}><is><t>{text}</t></is></c>'
 
@@ -104,10 +111,10 @@ def summary_rows(header, data):
             rows.append([
                 name,
                 str(len(numbers)),
-                f"{total:g}",
+                fmt_number(total),
                 f"{total / len(numbers):.2f}",
-                f"{min(numbers):g}",
-                f"{max(numbers):g}",
+                fmt_number(min(numbers)),
+                fmt_number(max(numbers)),
             ])
     return rows
 
