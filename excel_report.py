@@ -23,12 +23,26 @@ def col_name(index):
 
 def as_number(value):
     text = value.strip()
-    # codes like 00123 should stay text, they are not amounts
-    digits = text.lstrip("-").replace(",", "")
+    # codes like 00123 and phone numbers should stay text
+    if text.startswith("+"):
+        return None
+    digits = text.lstrip("-").replace(",", "").replace(".", "")
     if len(digits) > 1 and digits[0] == "0" and digits[1].isdigit():
         return None
+    # semicolon csv files often write amounts like 1.250,50
+    if "," in text and "." in text and text.rfind(",") > text.rfind("."):
+        text = text.replace(".", "").replace(",", ".")
+    elif "," in text and "." in text:
+        text = text.replace(",", "")
+    elif "," in text and "." not in text:
+        parts = text.split(",")
+        # 1250,50 is a decimal comma but 1,250 is a thousands comma
+        if len(parts) == 2 and len(parts[1]) != 3:
+            text = text.replace(",", ".")
+        else:
+            text = text.replace(",", "")
     try:
-        return float(text.replace(",", ""))
+        return float(text)
     except ValueError:
         return None
 
@@ -172,6 +186,8 @@ def main():
     parser.add_argument("csv_file", help="input csv file")
     parser.add_argument("-o", "--output", default="report.xlsx", help="output xlsx file")
     parser.add_argument("--sheet", default="data", help="name of the data sheet")
+    parser.add_argument("--delimiter", default=None,
+                        help="column separator, guessed from the file if not given")
     args = parser.parse_args()
 
     source = Path(args.csv_file)
@@ -180,7 +196,16 @@ def main():
         return 2
 
     with source.open(newline="", encoding="utf-8-sig") as handle:
-        rows = [row for row in csv.reader(handle) if any(cell.strip() for cell in row)]
+        sample = handle.read(8192)
+        handle.seek(0)
+        delimiter = args.delimiter
+        if delimiter is None:
+            try:
+                delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+            except csv.Error:
+                delimiter = ","
+        reader = csv.reader(handle, delimiter=delimiter)
+        rows = [row for row in reader if any(cell.strip() for cell in row)]
 
     if not rows:
         print("csv file is empty", file=sys.stderr)

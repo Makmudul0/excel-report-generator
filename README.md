@@ -7,6 +7,7 @@ It uses only the Python standard library. The xlsx file is written directly so t
 ## What it does
 
 - reads a csv file with a header row
+- guesses comma, semicolon, tab or pipe separated files
 - writes the data with a bold header, filters and a frozen top row
 - sets column widths from the content
 - keeps numbers as numbers so Excel can add them up
@@ -31,4 +32,4 @@ The sample folder has a small sales csv and the report made from it. Open `sampl
 
 ## Notes
 
-Prices with commas like 1,250.50 are read as numbers. Empty rows in the csv are skipped. If the file is missing or empty the script exits with code 2 and prints the reason.
+Prices with commas like 1,250.50 are read as numbers. Semicolon files with amounts like 1.250,50 also work. Empty rows in the csv are skipped. If the file is missing or empty the script exits with code 2 and prints the reason.
